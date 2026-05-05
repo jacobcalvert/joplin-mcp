@@ -9,6 +9,9 @@ export interface JoplinMcpConfig {
   scope?: {
     notebooks?: string[];
   };
+  attachments?: {
+    allowed_paths?: string[];
+  };
 }
 
 const CONFIG_FILENAME = 'joplin-mcp.toml';
@@ -95,4 +98,36 @@ export function getScopedNotebooks(): string[] {
 export function getDefaultNotebook(): string | undefined {
   const config = loadConfig();
   return config.defaults?.notebook;
+}
+
+function expandHome(inputPath: string): string {
+  if (inputPath === '~') {
+    return process.env.HOME || inputPath;
+  }
+  if (inputPath.startsWith('~/')) {
+    return path.join(process.env.HOME || '~', inputPath.slice(2));
+  }
+  return inputPath;
+}
+
+/**
+ * Get configured attachment roots as absolute paths.
+ * Relative paths are resolved from the project root that contains .mcp-config.
+ */
+export function getAllowedAttachmentPaths(): string[] {
+  const config = loadConfig();
+  const allowedPaths = config.attachments?.allowed_paths || [];
+  if (allowedPaths.length === 0) {
+    return [];
+  }
+
+  const configPath = getConfigPath();
+  const baseDir = configPath
+    ? path.dirname(path.dirname(configPath))
+    : process.cwd();
+
+  return allowedPaths.map((allowedPath) => {
+    const expandedPath = expandHome(allowedPath);
+    return path.resolve(baseDir, expandedPath);
+  });
 }

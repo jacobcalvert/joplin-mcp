@@ -5,7 +5,7 @@
  *  - A Zod schema that validates the arguments array
  *  - A dispatch function that calls the real API method on JoplinApiClient
  *
- * 20 methods total: 14 note methods + 6 read-only notebook methods.
+ * 21 methods total: 15 note methods + 6 read-only notebook methods.
  * All tag methods and notebook CRUD are intentionally excluded.
  */
 
@@ -23,7 +23,7 @@ export interface AllowlistEntry {
 // ── Allowlist ──
 
 export const ALLOWLIST: Record<string, AllowlistEntry> = {
-  // ── Notes (14 methods) ──
+  // ── Notes (15 methods) ──
 
   'notes.listAllNotes': {
     arity: 5,
@@ -135,6 +135,38 @@ export const ALLOWLIST: Record<string, AllowlistEntry> = {
     schema: z.tuple([z.string(), z.string()]).rest(z.never()),
     dispatch: (c, a) =>
       c.notes.moveNoteToNotebook(a[0] as string, a[1] as string),
+  },
+
+  'notes.attachFileToNote': {
+    arity: 3,
+    schema: z
+      .tuple([
+        z.string(),
+        z.string(),
+        z
+          .object({
+            title: z.string().optional(),
+            alt: z.string().optional(),
+            asImage: z.boolean().optional(),
+            position: z.enum(['append', 'prepend']).optional(),
+          })
+          .strict()
+          .optional(),
+      ])
+      .rest(z.never()),
+    dispatch: (c, a) =>
+      c.notes.attachFileToNote(
+        a[0] as string,
+        a[1] as string,
+        a[2] as
+          | {
+              title?: string;
+              alt?: string;
+              asImage?: boolean;
+              position?: 'append' | 'prepend';
+            }
+          | undefined,
+      ),
   },
 
   'notes.editNote': {

@@ -2,6 +2,7 @@ import { discoverJoplinToken } from '../config/token-discovery.js';
 import { HttpClient } from './http-client.js';
 import { NotebooksApi } from './notebooks.js';
 import { NotesApi } from './notes.js';
+import { ResourcesApi } from './resources.js';
 import { TagsApi } from './tags.js';
 
 /**
@@ -11,6 +12,7 @@ export class JoplinApiClient extends HttpClient {
   // Domain-specific API instances
   public readonly notebooks: NotebooksApi;
   public readonly notes: NotesApi;
+  public readonly resources: ResourcesApi;
   public readonly tags: TagsApi;
 
   constructor() {
@@ -48,11 +50,13 @@ export class JoplinApiClient extends HttpClient {
     // Create domain-specific API instances
     this.notebooks = new NotebooksApi(baseUrl, token);
     this.notes = new NotesApi(baseUrl, token);
+    this.resources = new ResourcesApi(baseUrl, token);
     this.tags = new TagsApi(baseUrl, token);
 
     // Wire up cross-domain dependencies
     this.notes.setTagsApi(this.tags);
     this.notes.setNotebooksApi(this.notebooks);
+    this.notes.setResourcesApi(this.resources);
     this.tags.setNotesApi(this.notes);
     this.tags.setNotebooksApi(this.notebooks);
   }

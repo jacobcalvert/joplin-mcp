@@ -3,3 +3,6 @@ notebook = "Notes"
 
 [scope]
 notebooks = ["Notes", "Software"]
+
+[attachments]
+allowed_paths = ["./attachments", "~/Downloads"]

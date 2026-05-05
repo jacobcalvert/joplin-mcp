@@ -67,6 +67,7 @@ createNote(title, body, notebookId?, tags?, isTodo?, todoDue?, todoCompleted?)
 updateNote(id, { title?, body?, parent_id?, is_todo?, todo_due?, todo_completed? })
 appendToNote(id, content)
 prependToNote(id, content)
+attachFileToNote(id, filePath, { title?, alt?, asImage?, position? }) — uploads an allowed local file and embeds/appends a Joplin resource link
 deleteNote(id)
 moveNoteToNotebook(noteId, notebookId)
 editNote(id, oldString, newString, replaceAll?)
@@ -80,6 +81,7 @@ SEARCH: searchNotes("any:1 term1 term2"). Use OR/synonyms, not user's literal ph
 
 RULES:
 - createNote needs notebookId — call listNotebooks() first.
+- attachFileToNote can only read files under [attachments].allowed_paths in joplin-mcp.toml.
 - These methods return pre-formatted output: readNote, editNote, getNoteLineRange, searchInNote, getNoteSections, getNotebookTree, getAllNotebooksTree, getScopedTree. After calling them, respond only "Done." — do not repeat, summarize, or reformat the output.
 `,
         inputSchema: {

@@ -658,6 +658,96 @@ describe('JoplinApiClient', () => {
       );
     });
 
+    it('should upload and append an image resource to a note', async () => {
+      const configPath = `${process.cwd()}/.mcp-config/joplin-mcp.toml`;
+      const allowedPath = `${process.cwd()}/attachments`;
+      const filePath = `${allowedPath}/diagram.png`;
+
+      vi.mocked(fs.existsSync).mockImplementation((p) =>
+        [configPath, allowedPath, filePath].includes(String(p)),
+      );
+      vi.mocked(fs.readFileSync).mockImplementation((p) => {
+        if (String(p) === configPath) {
+          return '[attachments]\nallowed_paths = ["./attachments"]';
+        }
+        return '';
+      });
+      vi.mocked(fs.realpathSync).mockImplementation((p) => String(p));
+      vi.mocked(fs.statSync).mockReturnValue({
+        isFile: () => true,
+      } as fs.Stats);
+      vi.mocked(fs.createReadStream).mockReturnValue('file-stream' as never);
+
+      const getNoteResponse = {
+        ok: true,
+        text: vi
+          .fn()
+          .mockResolvedValue(
+            JSON.stringify({ id: '123', body: 'Original content' }),
+          ),
+      };
+      const resourceResponse = {
+        ok: true,
+        text: vi.fn().mockResolvedValue(
+          JSON.stringify({
+            id: 'res-1',
+            title: 'Diagram',
+            filename: 'diagram.png',
+            mime: 'image/png',
+          }),
+        ),
+      };
+      const scopeCheckResponse = {
+        ok: true,
+        text: vi
+          .fn()
+          .mockResolvedValue(JSON.stringify({ id: '123', parent_id: 'nb-1' })),
+      };
+      const updateNoteResponse = {
+        ok: true,
+        text: vi.fn().mockResolvedValue(
+          JSON.stringify({
+            id: '123',
+            body: 'Original content\n\n![Diagram](:/res-1)',
+          }),
+        ),
+      };
+
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(getNoteResponse as unknown as Response)
+        .mockResolvedValueOnce(resourceResponse as unknown as Response)
+        .mockResolvedValueOnce(scopeCheckResponse as unknown as Response)
+        .mockResolvedValueOnce(updateNoteResponse as unknown as Response);
+
+      const client = new JoplinApiClient();
+      const result = await client.notes.attachFileToNote('123', filePath, {
+        title: 'Diagram',
+      });
+
+      expect(result.link).toBe('![Diagram](:/res-1)');
+      expect(global.fetch).toHaveBeenNthCalledWith(
+        2,
+        expect.stringContaining('/resources?token=test-token'),
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({
+            'content-type': expect.stringContaining('multipart/form-data'),
+          }),
+          body: expect.any(Object),
+        }),
+      );
+      expect(global.fetch).toHaveBeenNthCalledWith(
+        4,
+        expect.any(String),
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({
+            body: 'Original content\n\n![Diagram](:/res-1)',
+          }),
+        }),
+      );
+    });
+
     it('should use permanent delete flag when specified', async () => {
       const mockResponse = {
         ok: true,

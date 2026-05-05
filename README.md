@@ -82,10 +82,14 @@ notebook = "Notes"
 
 [scope]
 notebooks = ["Notes", "Software"]
+
+[attachments]
+allowed_paths = ["./attachments", "~/Downloads"]
 ```
 
 - `defaults.notebook`: Where new notes go if you don't specify a notebook
 - `scope.notebooks`: Only these notebooks are visible to the AI
+- `attachments.allowed_paths`: Local directories that attachment uploads may read from
 
 The config file is discovered by walking up from the current directory (like `.git`).
 
@@ -143,6 +147,7 @@ The AI has access to a global `joplin` object with the following methods:
 - `updateNote(id, updates)`: Update properties or body.
 - `appendToNote(id, text)`: Add text to the end.
 - `prependToNote(id, text)`: Add text to the beginning.
+- `attachFileToNote(id, filePath, options?)`: Upload an allowed local file and add a Joplin resource link. Images embed as `![alt](:/id)`; PDFs and other files link as `[title](:/id)`.
 - `editNote(id, oldString, newString, replaceAll?)`: Server-side string replacement. Fails if not found or ambiguous without `replaceAll`.
 - `getNoteLineRange(id, startLine, endLine)`: Read a slice of a note by line number (1-indexed).
 - `searchInNote(id, pattern)`: Case-insensitive search within a note. Returns matches with line numbers and context.

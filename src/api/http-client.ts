@@ -1,4 +1,5 @@
 import { PaginatedResponse } from '../types/joplin.js';
+import FormData from 'form-data';
 
 /**
  * Base HTTP client for Joplin Data API
@@ -40,6 +41,39 @@ export class HttpClient {
       }
 
       // Handle empty responses (like DELETE)
+      const text = await response.text();
+      return text ? JSON.parse(text) : null;
+    } catch (error) {
+      if (error instanceof Error) {
+        throw new Error(`Failed to connect to Joplin: ${error.message}`);
+      }
+      throw error;
+    }
+  }
+
+  protected async requestMultipart(
+    method: string,
+    endpoint: string,
+    form: FormData,
+  ): Promise<unknown> {
+    const url = new URL(endpoint, this.baseUrl);
+    url.searchParams.append('token', this.token);
+
+    const options: RequestInit = {
+      method,
+      headers: form.getHeaders() as Record<string, string>,
+      body: form as unknown as BodyInit,
+      duplex: 'half',
+    } as RequestInit;
+
+    try {
+      const response = await fetch(url.toString(), options);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Joplin API error (${response.status}): ${errorText}`);
+      }
+
       const text = await response.text();
       return text ? JSON.parse(text) : null;
     } catch (error) {

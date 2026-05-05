@@ -1,5 +1,12 @@
 import { HttpClient } from './http-client.js';
-import type { JoplinNote, JoplinTag } from '../types/joplin.js';
+import type { JoplinNote, JoplinResource, JoplinTag } from '../types/joplin.js';
+
+export interface AttachFileOptions {
+  title?: string;
+  alt?: string;
+  asImage?: boolean;
+  position?: 'append' | 'prepend';
+}
 
 /**
  * Note operations
@@ -8,6 +15,13 @@ export class NotesApi extends HttpClient {
   // Reference to tags API for cross-domain operations
   private tagsApi?: {
     addTagsToNote: (noteId: string, tagNames: string) => Promise<void>;
+  };
+
+  private resourcesApi?: {
+    createResourceFromPath: (
+      filePath: string,
+      props?: { title?: string; filename?: string },
+    ) => Promise<JoplinResource>;
   };
 
   // Reference to notebooks API for scope enforcement
@@ -19,6 +33,15 @@ export class NotesApi extends HttpClient {
     addTagsToNote: (noteId: string, tagNames: string) => Promise<void>;
   }) {
     this.tagsApi = tagsApi;
+  }
+
+  setResourcesApi(resourcesApi: {
+    createResourceFromPath: (
+      filePath: string,
+      props?: { title?: string; filename?: string },
+    ) => Promise<JoplinResource>;
+  }) {
+    this.resourcesApi = resourcesApi;
   }
 
   setNotebooksApi(notebooksApi: {
@@ -213,6 +236,52 @@ export class NotesApi extends HttpClient {
     notebookId: string,
   ): Promise<JoplinNote> {
     return this.updateNote(noteId, { parent_id: notebookId });
+  }
+
+  private escapeMarkdownLabel(label: string): string {
+    return label.replace(/\\/g, '\\\\').replace(/\]/g, '\\]');
+  }
+
+  private resourceMarkdownLink(
+    resource: JoplinResource,
+    options: AttachFileOptions,
+  ): string {
+    const title = resource.title || resource.filename || resource.id;
+    const shouldEmbed =
+      options.asImage ?? resource.mime?.toLowerCase().startsWith('image/');
+    if (shouldEmbed) {
+      const alt = options.alt || title;
+      return `![${this.escapeMarkdownLabel(alt)}](:/${resource.id})`;
+    }
+    return `[${this.escapeMarkdownLabel(title)}](:/${resource.id})`;
+  }
+
+  async attachFileToNote(
+    noteId: string,
+    filePath: string,
+    options: AttachFileOptions = {},
+  ): Promise<{ note: JoplinNote; resource: JoplinResource; link: string }> {
+    if (!this.resourcesApi) {
+      throw new Error('Resources API is not configured.');
+    }
+
+    const note = await this.getNote(noteId, 'id,body,parent_id');
+    const resource = await this.resourcesApi.createResourceFromPath(filePath, {
+      title: options.title,
+    });
+    const link = this.resourceMarkdownLink(resource, options);
+    const body = note.body ?? '';
+    const updatedBody =
+      options.position === 'prepend'
+        ? body
+          ? `${link}\n\n${body}`
+          : link
+        : body
+          ? `${body}\n\n${link}`
+          : link;
+
+    const updatedNote = await this.updateNote(noteId, { body: updatedBody });
+    return { note: updatedNote, resource, link };
   }
 
   async editNote(
